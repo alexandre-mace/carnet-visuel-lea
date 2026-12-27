@@ -4,8 +4,8 @@ import { photos as samplePhotos, type Photo } from "@/lib/photos"
 
 export const GALLERY_TAG = "gallery"
 
-// Chaque lecture du stockage compte dans le quota Vercel (2 000 opérations, puis Blob coupé 30 jours) :
-// les visites lisent cette copie, que l'admin périme à chaque changement. Les six heures sont un filet,
+// Chaque lecture du stockage est une opération Blob comptée (facturée en Pro, plafonnée en Hobby) : les
+// visites lisent cette copie, que l'admin périme à chaque changement, et qui tient pendant une panne. Les six heures sont un filet,
 // pour une copie prise juste avant qu'un changement soit visible.
 // `unstable_cache` et non `use cache`, dont la copie ne se partage pas entre les instances.
 const readGallery = unstable_cache(readPhotos, ["gallery"], { tags: [GALLERY_TAG], revalidate: 6 * 3600 })

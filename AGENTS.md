@@ -26,7 +26,7 @@ Photography portfolio/showroom built with Next.js 16 (App Router), React 19, and
 - Photos stored in Vercel Blob (`photos/lists/{version}.json` index + `photos/images/{uuid}.{ext}`)
 - `lib/blob-store.ts` handles all Blob operations. The list is never rewritten in place, because the CDN serves a rewritten file stale for up to a minute: `updatePhotos()` writes the next numbered version, starts again if that number is taken, and keeps the last five. `readPhotos()` throws on an outage; `getPhotosFromBlob()` hides it and is for display only
 - `lib/photos.ts` provides fallback data when Blob token is not configured
-- `lib/gallery.ts` caches the list for the public pages, because every `list()` counts against the Blob quota of the Hobby plan; server actions expire it with `updateTag()`. The admin reads the storage directly
+- `lib/gallery.ts` caches the list for the public pages, because every `list()` is a metered Blob operation, and so that an outage leaves the photos up; server actions expire it with `updateTag()`. The admin reads the storage directly
 
 **Auth:**
 - Simple password auth against `ADMIN_PASSWORD` env var
