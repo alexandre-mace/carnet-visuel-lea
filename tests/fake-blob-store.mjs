@@ -6,7 +6,7 @@ export async function startFakeBlobStore(port = 0) {
   // Le CDN : un fichier déjà lu reste servi tel quel après une réécriture, quels que soient les paramètres.
   const cdn = new Map()
   // `unlisted` : des fichiers écrits que la liste ne montre pas encore.
-  const state = { listStatus: 200, fileStatus: 200, unlisted: new Set() }
+  const state = { listStatus: 200, fileStatus: 200, unlisted: new Set(), listCalls: 0 }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost")
     const origin = `http://localhost:${server.address().port}`
@@ -34,6 +34,7 @@ export async function startFakeBlobStore(port = 0) {
       return res.end(state.fileStatus === 200 ? file : "unavailable")
     }
     if (req.method === "GET") {
+      state.listCalls++
       if (state.listStatus !== 200) return json(state.listStatus, { error: { code: "forbidden" } })
       const wanted = url.searchParams.get("url")
       if (wanted) {

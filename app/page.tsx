@@ -1,13 +1,11 @@
 import { PhotoGallery } from "@/components/photo-gallery";
-import { photos as fallback, type Photo } from "@/lib/photos";
-import { getPhotosFromBlob } from "@/lib/blob-store";
+import { getGalleryPhotos } from "@/lib/gallery";
 
 export const revalidate = 0
 export const dynamic = "force-dynamic"
 
 export default async function Home() {
-  const fromBlob = await getPhotosFromBlob()
-  const photos: Photo[] = fromBlob ?? fallback
+  const photos = await getGalleryPhotos()
   return (
     <div className="min-h-screen bg-black text-white">
       <header>

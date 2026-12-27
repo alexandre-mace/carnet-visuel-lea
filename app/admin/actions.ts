@@ -1,9 +1,10 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { readPhotos, updatePhotos, uploadImageToBlob, deleteImageFromBlob } from "@/lib/blob-store"
 import { closeAdminSession, openAdminSession, requireAdmin } from "@/lib/admin-session"
+import { GALLERY_TAG } from "@/lib/gallery"
 import { MAX_IMAGE_BYTES } from "@/lib/image-upload"
 import { photos as samplePhotos, type Photo } from "@/lib/photos"
 import { randomUUID } from "node:crypto"
@@ -23,9 +24,7 @@ const readDetails = (formData: FormData) => ({
 
 async function changePhotos(change: (photos: Photo[] | null) => Photo[]) {
   await updatePhotos(change)
-  revalidatePath("/")
-  revalidatePath("/admin")
-  revalidatePath("/api/photos")
+  updateTag(GALLERY_TAG)
 }
 
 function findPhoto(photos: Photo[] | null, id: string) {
