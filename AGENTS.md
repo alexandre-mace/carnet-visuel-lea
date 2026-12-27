@@ -24,7 +24,7 @@ Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and
 
 **Data flow:**
 - Photos stored in Vercel Blob (`photos/photos.json` index + `photos/images/{uuid}.{ext}`)
-- `lib/blob-store.ts` handles all Blob operations with a 60-second in-memory cache
+- `lib/blob-store.ts` handles all Blob operations with a 60-second in-memory cache. Anything that writes the list reads it with `readPhotos()`, which throws on an outage; `getPhotosFromBlob()` hides it and is for display only
 - `lib/photos.ts` provides fallback data when Blob token is not configured
 - Server actions revalidate `/`, `/admin`, and `/api/photos` after mutations
 
@@ -36,7 +36,7 @@ Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and
 
 **Forms pattern:**
 - React Hook Form + Zod for client-side validation
-- Server Actions for submission
+- Server Actions called from `form.handleSubmit`, never through `requestSubmit()` inside it: the browser ignores a submit nested in another, and the form needed two clicks
 - shadcn/ui components (`components/ui/`) with "new-york" style
 
 **Styling:**

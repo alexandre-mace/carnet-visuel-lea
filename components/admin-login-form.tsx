@@ -1,11 +1,10 @@
 "use client"
 
-import { useEffect, useRef } from "react"
-import { useActionState } from "react"
+import { useRef } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { loginWithPasswordState } from "@/app/admin/actions"
+import { login } from "@/app/admin/actions"
 import { FormSubmitButton } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -19,7 +18,6 @@ type FormValues = z.infer<typeof schema>
 
 export function AdminLoginForm() {
   const formRef = useRef<HTMLFormElement | null>(null)
-  const submittingRef = useRef(false)
   const router = useRouter()
 
   const form = useForm<FormValues>({
@@ -28,35 +26,23 @@ export function AdminLoginForm() {
     mode: "onChange",
   })
 
-  const [state, formAction] = useActionState(loginWithPasswordState, undefined as
-    | { success: true }
-    | { success: false; error: string }
-    | undefined)
-
-  useEffect(() => {
-    if (state && "success" in state && state.success) {
-      router.replace("/admin")
+  const submit = form.handleSubmit(async () => {
+    try {
+      const { error } = await login(new FormData(formRef.current!))
+      if (error) form.setError("root", { message: error })
+      else router.refresh()
+    } catch {
+      form.setError("root", { message: "Connexion impossible, réessaie dans une minute." })
     }
-  }, [state, router])
-
-  const submitValidated = form.handleSubmit(() => {
-    submittingRef.current = true
-    formRef.current?.requestSubmit()
   })
 
   return (
     <Form {...form}>
       <form
         ref={formRef}
-        action={formAction}
-        onSubmitCapture={(e) => {
-          if (submittingRef.current) {
-            submittingRef.current = false
-            return
-          }
-          e.preventDefault()
-          submitValidated()
-        }}
+        // Envoyé avant l'hydratation, un formulaire GET mettrait le mot de passe dans l'URL.
+        method="post"
+        onSubmit={submit}
         className="w-full max-w-sm space-y-6"
       >
         <div className="space-y-1.5">
@@ -79,9 +65,9 @@ export function AdminLoginForm() {
         />
 
         <div className="space-y-2">
-          <FormSubmitButton className="w-full">Se connecter</FormSubmitButton>
-          {state && "success" in state && !state.success && (
-            <div className="text-xs text-red-400" role="alert">{state.error}</div>
+          <FormSubmitButton className="w-full" isLoading={form.formState.isSubmitting}>Se connecter</FormSubmitButton>
+          {form.formState.errors.root && (
+            <div className="text-xs text-red-400" role="alert">{form.formState.errors.root.message}</div>
           )}
         </div>
       </form>

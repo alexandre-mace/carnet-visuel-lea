@@ -2,24 +2,46 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { getPhotosFromBlob, savePhotosToBlob, uploadImageToBlob, deleteImageFromBlob, setLocalPhotosCache } from "@/lib/blob-store"
+import { readPhotos, savePhotosToBlob, uploadImageToBlob, deleteImageFromBlob, setLocalPhotosCache } from "@/lib/blob-store"
 import { closeAdminSession, openAdminSession, requireAdmin } from "@/lib/admin-session"
 import { MAX_IMAGE_BYTES } from "@/lib/image-upload"
-import type { Photo } from "@/lib/photos"
+import { photos as samplePhotos, type Photo } from "@/lib/photos"
 import { randomUUID } from "node:crypto"
 
-export async function loginWithPasswordState(
-  _prev: { success: true } | { success: false; error: string } | undefined,
-  formData: FormData
-) {
-  const outcome = await openAdminSession(formData.get("password")?.toString() ?? "")
-  if (outcome === "not-configured") {
-    return { success: false as const, error: "Connexion non configurée" }
-  }
-  if (outcome === "refused") {
-    return { success: false as const, error: "Mot de passe incorrect" }
-  }
-  return { success: true as const }
+const text = (formData: FormData, name: string) => formData.get(name)?.toString() ?? ""
+
+const readDetails = (formData: FormData) => ({
+  alt: text(formData, "alt"),
+  location: text(formData, "location") || undefined,
+  camera: text(formData, "camera") || undefined,
+  lens: text(formData, "lens") || undefined,
+  focalLength: text(formData, "focalLength") || undefined,
+  aperture: text(formData, "aperture") || undefined,
+  shutter: text(formData, "shutter") || undefined,
+  iso: text(formData, "iso") || undefined,
+})
+
+async function replacePhotos(photos: Photo[]) {
+  await savePhotosToBlob(photos)
+  setLocalPhotosCache(photos)
+  revalidatePath("/")
+  revalidatePath("/admin")
+  revalidatePath("/api/photos")
+}
+
+async function findPhoto(formData: FormData) {
+  const id = text(formData, "id")
+  const current = (await readPhotos()) ?? []
+  const photo = current.find((p) => p.id === id)
+  if (!photo) throw new Error("Photo introuvable")
+  return { current, photo }
+}
+
+export async function login(formData: FormData): Promise<{ error?: string }> {
+  const outcome = await openAdminSession(text(formData, "password"))
+  if (outcome === "not-configured") return { error: "Connexion non configurée" }
+  if (outcome === "refused") return { error: "Mot de passe incorrect" }
+  return {}
 }
 
 export async function logout() {
@@ -30,90 +52,28 @@ export async function logout() {
 export async function addPhoto(formData: FormData) {
   await requireAdmin()
   const file = formData.get("file")
-  const alt = formData.get("alt")?.toString() || ""
-  const location = formData.get("location")?.toString() || ""
-  const camera = formData.get("camera")?.toString() || ""
-  const lens = formData.get("lens")?.toString() || ""
-  const focalLength = formData.get("focalLength")?.toString() || ""
-  const aperture = formData.get("aperture")?.toString() || ""
-  const shutter = formData.get("shutter")?.toString() || ""
-  const iso = formData.get("iso")?.toString() || ""
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("Fichier image manquant")
   }
   if (file.size > MAX_IMAGE_BYTES) {
     throw new Error("Fichier trop lourd (max 2 MB)")
   }
+  // La liste d'abord : illisible, rien n'est envoyé ni réécrit.
+  const current = (await readPhotos()) ?? samplePhotos
   const src = await uploadImageToBlob(file)
-  const current = (await getPhotosFromBlob()) ?? (await import("@/lib/photos")).photos
-  const newPhoto: Photo = {
-    id: randomUUID(),
-    src,
-    alt,
-    ...(location && { location }),
-    ...(camera && { camera }),
-    ...(lens && { lens }),
-    ...(focalLength && { focalLength }),
-    ...(aperture && { aperture }),
-    ...(shutter && { shutter }),
-    ...(iso && { iso }),
-  }
-  const next = [newPhoto, ...current]
-  await savePhotosToBlob(next)
-  setLocalPhotosCache(next)
-  revalidatePath("/")
-  revalidatePath("/admin")
-  revalidatePath("/api/photos")
-  redirect("/admin")
+  await replacePhotos([{ id: randomUUID(), src, ...readDetails(formData) }, ...current])
 }
 
 export async function editPhoto(formData: FormData) {
   await requireAdmin()
-  const id = formData.get("id")?.toString()
-  if (!id) throw new Error("id manquant")
-  const alt = formData.get("alt")?.toString() || ""
-  const location = formData.get("location")?.toString() || ""
-  const camera = formData.get("camera")?.toString() || ""
-  const lens = formData.get("lens")?.toString() || ""
-  const focalLength = formData.get("focalLength")?.toString() || ""
-  const aperture = formData.get("aperture")?.toString() || ""
-  const shutter = formData.get("shutter")?.toString() || ""
-  const iso = formData.get("iso")?.toString() || ""
-  const current = (await getPhotosFromBlob()) ?? []
-  const next = current.map((p) =>
-    p.id !== id
-      ? p
-      : {
-          ...p,
-          alt,
-          location: location || undefined,
-          camera: camera || undefined,
-          lens: lens || undefined,
-          focalLength: focalLength || undefined,
-          aperture: aperture || undefined,
-          shutter: shutter || undefined,
-          iso: iso || undefined,
-        }
-  )
-  await savePhotosToBlob(next)
-  setLocalPhotosCache(next)
-  revalidatePath("/")
-  revalidatePath("/admin")
-  revalidatePath("/api/photos")
+  const { current, photo } = await findPhoto(formData)
+  const edited = { ...photo, ...readDetails(formData) }
+  await replacePhotos(current.map((p) => (p === photo ? edited : p)))
 }
 
 export async function deletePhoto(formData: FormData) {
   await requireAdmin()
-  const id = formData.get("id")?.toString()
-  if (!id) throw new Error("id manquant")
-  const current = (await getPhotosFromBlob()) ?? []
-  const photo = current.find((p) => p.id === id)
-  const next = current.filter((p) => p.id !== id)
-  await savePhotosToBlob(next)
-  if (photo) await deleteImageFromBlob(photo.src)
-  setLocalPhotosCache(next)
-  revalidatePath("/")
-  revalidatePath("/admin")
-  revalidatePath("/api/photos")
-  redirect("/admin")
+  const { current, photo } = await findPhoto(formData)
+  await replacePhotos(current.filter((p) => p !== photo))
+  await deleteImageFromBlob(photo.src)
 }

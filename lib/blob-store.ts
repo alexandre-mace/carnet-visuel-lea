@@ -12,25 +12,34 @@ export function setLocalPhotosCache(photos: Photo[]) {
   localPhotosCache = { photos, ts: Date.now() }
 }
 
+// `null` : aucune liste enregistrée. Une panne lève une erreur : confondue avec une liste
+// vide, elle ferait réécrire le stockage sans les photos existantes.
+export async function readPhotos(): Promise<Photo[] | null> {
+  // Serve from recent local cache first (useful right after writes)
+  if (localPhotosCache && Date.now() - localPhotosCache.ts < 60_000) {
+    return localPhotosCache.photos
+  }
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  const { blobs } = await list({ prefix: JSON_KEY, token })
+  const entry = blobs.find((b) => b.pathname === JSON_KEY)
+  if (!entry) return null
+  const base = entry.downloadUrl || entry.url
+  const url = `${base}${base.includes("?") ? "&" : "?"}v=${Date.now()}`
+  const res = await fetch(url, {
+    cache: "no-store",
+    headers: { "cache-control": "no-cache" } satisfies HeadersInit,
+  })
+  if (!res.ok) throw new Error(`Liste des photos illisible (${res.status})`)
+  const data = (await res.json()) as { photos: Photo[] } | Photo[]
+  const photos = Array.isArray(data) ? data : data.photos
+  if (!Array.isArray(photos)) throw new Error("Liste des photos illisible (format)")
+  return photos
+}
+
+// Pour l'affichage seulement : une panne y vaut une liste absente.
 export async function getPhotosFromBlob(): Promise<Photo[] | null> {
   try {
-    // Serve from recent local cache first (useful right after writes)
-    if (localPhotosCache && Date.now() - localPhotosCache.ts < 60_000) {
-      return localPhotosCache.photos
-    }
-    const token = process.env.BLOB_READ_WRITE_TOKEN
-    const { blobs } = await list({ prefix: "photos/", token })
-    const entry = blobs.find((b) => b.pathname === JSON_KEY)
-    if (!entry) return null
-    const base = entry.downloadUrl || entry.url
-    const url = `${base}${base.includes("?") ? "&" : "?"}v=${Date.now()}`
-    const res = await fetch(url, {
-      cache: "no-store",
-      headers: { "cache-control": "no-cache" } satisfies HeadersInit,
-    })
-    if (!res.ok) return null
-    const data = (await res.json()) as { photos: Photo[] } | Photo[]
-    return Array.isArray(data) ? data : data.photos
+    return await readPhotos()
   } catch {
     return null
   }

@@ -26,7 +26,6 @@ type FormValues = z.infer<typeof schema>
 export function AdminEditPhotoForm({ photo }: { photo: Photo }) {
   const [open, setOpen] = useState(false)
   const formRef = useRef<HTMLFormElement | null>(null)
-  const submittingRef = useRef(false)
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -55,9 +54,13 @@ export function AdminEditPhotoForm({ photo }: { photo: Photo }) {
     )
   }
 
-  const submitValidated = form.handleSubmit(() => {
-    submittingRef.current = true
-    formRef.current?.requestSubmit()
+  const submit = form.handleSubmit(async () => {
+    try {
+      await editPhoto(new FormData(formRef.current!))
+      setOpen(false)
+    } catch {
+      form.setError("root", { message: "Échec de l'enregistrement. Recharge la page et réessaie." })
+    }
   })
 
   return (
@@ -65,18 +68,8 @@ export function AdminEditPhotoForm({ photo }: { photo: Photo }) {
       <Form {...form}>
         <form
           ref={formRef}
-          action={async (formData) => {
-            await editPhoto(formData)
-            setOpen(false)
-          }}
-          onSubmitCapture={(e) => {
-            if (submittingRef.current) {
-              submittingRef.current = false
-              return
-            }
-            e.preventDefault()
-            submitValidated()
-          }}
+          method="post"
+          onSubmit={submit}
           className="grid grid-cols-1 sm:grid-cols-2 gap-2"
         >
           <input type="hidden" name="id" value={photo.id} />
@@ -137,7 +130,7 @@ export function AdminEditPhotoForm({ photo }: { photo: Photo }) {
             </FormItem>
           )} />
           <div className="sm:col-span-2 flex items-center gap-2">
-            <FormSubmitButton>Enregistrer</FormSubmitButton>
+            <FormSubmitButton isLoading={form.formState.isSubmitting}>Enregistrer</FormSubmitButton>
             <button
               type="button"
               onClick={() => { form.reset(); setOpen(false) }}
@@ -146,6 +139,9 @@ export function AdminEditPhotoForm({ photo }: { photo: Photo }) {
               Annuler
             </button>
           </div>
+          {form.formState.errors.root && (
+            <div className="sm:col-span-2 text-xs text-red-400" role="alert">{form.formState.errors.root.message}</div>
+          )}
         </form>
       </Form>
     </div>

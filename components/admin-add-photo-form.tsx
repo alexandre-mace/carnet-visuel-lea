@@ -29,7 +29,6 @@ type FormValues = z.infer<typeof schema>
 
 export function AdminAddPhotoForm() {
   const formRef = useRef<HTMLFormElement | null>(null)
-  const submittingRef = useRef(false)
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -45,24 +44,22 @@ export function AdminAddPhotoForm() {
     mode: "onChange",
   })
 
-  const submitValidated = form.handleSubmit(() => {
-    submittingRef.current = true
-    formRef.current?.requestSubmit()
+  const submit = form.handleSubmit(async () => {
+    try {
+      await addPhoto(new FormData(formRef.current!))
+      form.reset()
+      formRef.current?.reset()
+    } catch {
+      form.setError("root", { message: "Échec de l'enregistrement. Recharge la page et réessaie." })
+    }
   })
 
   return (
     <Form {...form}>
       <form
         ref={formRef}
-        action={addPhoto}
-        onSubmitCapture={(e) => {
-          if (submittingRef.current) {
-            submittingRef.current = false
-            return
-          }
-          e.preventDefault()
-          submitValidated()
-        }}
+        method="post"
+        onSubmit={submit}
         className="grid grid-cols-1 sm:grid-cols-2 gap-3"
       >
         <FormField
@@ -163,7 +160,10 @@ export function AdminAddPhotoForm() {
         )} />
 
         <div className="sm:col-span-2">
-          <FormSubmitButton>Ajouter</FormSubmitButton>
+          <FormSubmitButton isLoading={form.formState.isSubmitting}>Ajouter</FormSubmitButton>
+          {form.formState.errors.root && (
+            <div className="mt-2 text-xs text-red-400" role="alert">{form.formState.errors.root.message}</div>
+          )}
         </div>
       </form>
     </Form>

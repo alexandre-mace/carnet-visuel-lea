@@ -6,6 +6,16 @@ import { FormSubmitButton } from "@/components/ui/button"
 
 export function AdminDeleteForm({ id }: { id: string }) {
   const [confirming, setConfirming] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const remove = async (formData: FormData) => {
+    setFailed(false)
+    try {
+      await deletePhoto(formData)
+    } catch {
+      setFailed(true)
+    }
+  }
 
   if (!confirming) {
     return (
@@ -21,7 +31,7 @@ export function AdminDeleteForm({ id }: { id: string }) {
 
   return (
     <div className="ml-auto flex items-center gap-2">
-      <form action={deletePhoto} className="inline-flex">
+      <form action={remove} className="inline-flex">
         <input type="hidden" name="id" value={id} />
         <FormSubmitButton variant="ghost" size="sm" className="text-xs text-red-400 hover:text-red-300">
           Confirmer
@@ -34,6 +44,7 @@ export function AdminDeleteForm({ id }: { id: string }) {
       >
         Annuler
       </button>
+      {failed && <span className="text-xs text-red-400" role="alert">Échec, réessaie</span>}
     </div>
   )
 }
