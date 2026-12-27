@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and TypeScript. Features a public gallery and a password-protected admin panel for managing photos stored in Vercel Blob.
+Photography portfolio/showroom built with Next.js 16 (App Router), React 19, and TypeScript. Features a public gallery and a password-protected admin panel for managing photos stored in Vercel Blob.
 
 ## Commands
 

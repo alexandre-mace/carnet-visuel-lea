@@ -53,8 +53,10 @@ export async function savePhotosToBlob(photos: Photo[]) {
   await put(JSON_KEY, JSON.stringify({ photos }), {
     access: "public",
     contentType: "application/json",
-    addRandomSuffix: false,
-    cacheControlMaxAge: 0,
+    // La liste est réécrite à chaque changement : sans cet accord, Blob refuse le deuxième envoi.
+    allowOverwrite: true,
+    // Le minimum accepté : une autre instance peut donc lire l'ancienne liste pendant une minute.
+    cacheControlMaxAge: 60,
     token,
   })
 }

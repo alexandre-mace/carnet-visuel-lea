@@ -21,6 +21,13 @@ test("what is saved is read back", async () => {
   assert.deepEqual(await readPhotos(), photos)
 })
 
+test("the list can be saved again over the previous one", async () => {
+  await savePhotosToBlob(photos)
+  const more = [{ id: "b", src: "/b.jpg", alt: "B" }, ...photos]
+  await savePhotosToBlob(more)
+  assert.deepEqual(await readPhotos(), more)
+})
+
 test("no list saved yet reads as null", async () => {
   assert.equal(await readPhotos(), null)
 })

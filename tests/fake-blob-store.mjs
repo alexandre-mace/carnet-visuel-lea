@@ -36,6 +36,14 @@ export async function startFakeBlobStore(port = 0) {
     }
     if (req.method === "PUT") {
       const pathname = url.searchParams.get("pathname") ?? decodeURIComponent(url.pathname.slice(1))
+      // Comme le vrai : réécrire un fichier existant se demande, et le cache dure au moins une minute.
+      const maxAge = req.headers["x-cache-control-max-age"]
+      if (files.has(pathname) && req.headers["x-allow-overwrite"] !== "1") {
+        return json(400, { error: { code: "bad_request", message: "This blob already exists" } })
+      }
+      if (maxAge !== undefined && Number(maxAge) < 60) {
+        return json(400, { error: { code: "bad_request", message: "cacheControlMaxAge is below one minute" } })
+      }
       files.set(pathname, body)
       return json(200, describe(pathname))
     }

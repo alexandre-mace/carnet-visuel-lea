@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, type FormEvent } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -44,7 +44,7 @@ export function AdminAddPhotoForm() {
     mode: "onChange",
   })
 
-  const submit = form.handleSubmit(async () => {
+  const submit = (event: FormEvent<HTMLFormElement>) => form.handleSubmit(async () => {
     try {
       await addPhoto(new FormData(formRef.current!))
       form.reset()
@@ -52,7 +52,7 @@ export function AdminAddPhotoForm() {
     } catch {
       form.setError("root", { message: "Échec de l'enregistrement. Recharge la page et réessaie." })
     }
-  })
+  })(event)
 
   return (
     <Form {...form}>

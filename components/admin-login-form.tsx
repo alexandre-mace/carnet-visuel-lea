@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, type FormEvent } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -26,7 +26,7 @@ export function AdminLoginForm() {
     mode: "onChange",
   })
 
-  const submit = form.handleSubmit(async () => {
+  const submit = (event: FormEvent<HTMLFormElement>) => form.handleSubmit(async () => {
     try {
       const { error } = await login(new FormData(formRef.current!))
       if (error) form.setError("root", { message: error })
@@ -34,7 +34,7 @@ export function AdminLoginForm() {
     } catch {
       form.setError("root", { message: "Connexion impossible, réessaie dans une minute." })
     }
-  })
+  })(event)
 
   return (
     <Form {...form}>
