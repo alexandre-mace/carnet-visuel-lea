@@ -23,8 +23,8 @@ Photography portfolio/showroom built with Next.js 16 (App Router), React 19, and
 - `api/photos/route.ts` — GET endpoint returning photos JSON
 
 **Data flow:**
-- Photos stored in Vercel Blob (`photos/photos.json` index + `photos/images/{uuid}.{ext}`)
-- `lib/blob-store.ts` handles all Blob operations with a 60-second in-memory cache. Anything that writes the list reads it with `readPhotos()`, which throws on an outage; `getPhotosFromBlob()` hides it and is for display only
+- Photos stored in Vercel Blob (`photos/lists/{version}.json` index + `photos/images/{uuid}.{ext}`)
+- `lib/blob-store.ts` handles all Blob operations. The list is never rewritten in place, because the CDN serves a rewritten file stale for up to a minute: `updatePhotos()` writes the next numbered version, starts again if that number is taken, and keeps the last five. `readPhotos()` throws on an outage; `getPhotosFromBlob()` hides it and is for display only
 - `lib/photos.ts` provides fallback data when Blob token is not configured
 - Server actions revalidate `/`, `/admin`, and `/api/photos` after mutations
 

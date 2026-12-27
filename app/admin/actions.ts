@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { readPhotos, savePhotosToBlob, uploadImageToBlob, deleteImageFromBlob, setLocalPhotosCache } from "@/lib/blob-store"
+import { readPhotos, updatePhotos, uploadImageToBlob, deleteImageFromBlob } from "@/lib/blob-store"
 import { closeAdminSession, openAdminSession, requireAdmin } from "@/lib/admin-session"
 import { MAX_IMAGE_BYTES } from "@/lib/image-upload"
 import { photos as samplePhotos, type Photo } from "@/lib/photos"
@@ -21,20 +21,17 @@ const readDetails = (formData: FormData) => ({
   iso: text(formData, "iso") || undefined,
 })
 
-async function replacePhotos(photos: Photo[]) {
-  await savePhotosToBlob(photos)
-  setLocalPhotosCache(photos)
+async function changePhotos(change: (photos: Photo[] | null) => Photo[]) {
+  await updatePhotos(change)
   revalidatePath("/")
   revalidatePath("/admin")
   revalidatePath("/api/photos")
 }
 
-async function findPhoto(formData: FormData) {
-  const id = text(formData, "id")
-  const current = (await readPhotos()) ?? []
-  const photo = current.find((p) => p.id === id)
+function findPhoto(photos: Photo[] | null, id: string) {
+  const photo = photos?.find((p) => p.id === id)
   if (!photo) throw new Error("Photo introuvable")
-  return { current, photo }
+  return photo
 }
 
 export async function login(formData: FormData): Promise<{ error?: string }> {
@@ -59,21 +56,26 @@ export async function addPhoto(formData: FormData) {
     throw new Error("Fichier trop lourd (max 2 MB)")
   }
   // La liste d'abord : illisible, rien n'est envoyé ni réécrit.
-  const current = (await readPhotos()) ?? samplePhotos
+  await readPhotos()
   const src = await uploadImageToBlob(file)
-  await replacePhotos([{ id: randomUUID(), src, ...readDetails(formData) }, ...current])
+  const added = { id: randomUUID(), src, ...readDetails(formData) }
+  await changePhotos((photos) => [added, ...(photos ?? samplePhotos).filter((p) => p.id !== added.id)])
 }
 
 export async function editPhoto(formData: FormData) {
   await requireAdmin()
-  const { current, photo } = await findPhoto(formData)
-  const edited = { ...photo, ...readDetails(formData) }
-  await replacePhotos(current.map((p) => (p === photo ? edited : p)))
+  const id = text(formData, "id")
+  const details = readDetails(formData)
+  await changePhotos((photos) => {
+    findPhoto(photos, id)
+    return (photos ?? []).map((p) => (p.id === id ? { ...p, ...details } : p))
+  })
 }
 
 export async function deletePhoto(formData: FormData) {
   await requireAdmin()
-  const { current, photo } = await findPhoto(formData)
-  await replacePhotos(current.filter((p) => p !== photo))
-  await deleteImageFromBlob(photo.src)
+  const id = text(formData, "id")
+  const { src } = findPhoto(await readPhotos(), id)
+  await changePhotos((photos) => (photos ?? []).filter((p) => p.id !== id))
+  await deleteImageFromBlob(src)
 }

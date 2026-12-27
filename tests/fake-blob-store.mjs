@@ -3,7 +3,10 @@ import { createServer } from "node:http"
 // Un faux Vercel Blob : l'API de liste, d'envoi et de suppression, et les fichiers eux-mêmes.
 export async function startFakeBlobStore(port = 0) {
   const files = new Map()
-  const state = { listStatus: 200, fileStatus: 200 }
+  // Le CDN : un fichier déjà lu reste servi tel quel après une réécriture, quels que soient les paramètres.
+  const cdn = new Map()
+  // `unlisted` : des fichiers écrits que la liste ne montre pas encore.
+  const state = { listStatus: 200, fileStatus: 200, unlisted: new Set() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost")
     const origin = `http://localhost:${server.address().port}`
@@ -24,14 +27,20 @@ export async function startFakeBlobStore(port = 0) {
       contentDisposition: "inline",
     })
     if (url.pathname.startsWith("/files/")) {
-      const file = files.get(decodeURIComponent(url.pathname.slice("/files/".length)))
+      const pathname = decodeURIComponent(url.pathname.slice("/files/".length))
+      const file = cdn.get(pathname) ?? files.get(pathname)
+      if (file && state.fileStatus === 200) cdn.set(pathname, file)
       res.writeHead(file ? state.fileStatus : 404)
       return res.end(state.fileStatus === 200 ? file : "unavailable")
     }
     if (req.method === "GET") {
       if (state.listStatus !== 200) return json(state.listStatus, { error: { code: "forbidden" } })
+      const wanted = url.searchParams.get("url")
+      if (wanted) {
+        return files.has(wanted) ? json(200, describe(wanted)) : json(404, { error: { code: "not_found" } })
+      }
       const prefix = url.searchParams.get("prefix") ?? ""
-      const blobs = [...files.keys()].filter((name) => name.startsWith(prefix)).map(describe)
+      const blobs = [...files.keys()].filter((name) => name.startsWith(prefix) && !state.unlisted.has(name)).map(describe)
       return json(200, { blobs, hasMore: false })
     }
     if (req.method === "PUT") {
@@ -54,5 +63,5 @@ export async function startFakeBlobStore(port = 0) {
     return json(404, { error: { code: "not_found" } })
   })
   await new Promise((resolve) => server.listen(port, resolve))
-  return { files, state, url: `http://localhost:${server.address().port}`, stop: () => server.close() }
+  return { files, cdn, state, url: `http://localhost:${server.address().port}`, stop: () => server.close() }
 }
