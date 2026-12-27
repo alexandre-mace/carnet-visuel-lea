@@ -1,6 +1,6 @@
 import Image from "next/image"
-import { cookies } from "next/headers"
 import { logout } from "./actions"
+import { isAdmin } from "@/lib/admin-session"
 import { getPhotosFromBlob } from "@/lib/blob-store"
 import { AdminAddPhotoForm } from "@/components/admin-add-photo-form"
 import { AdminLoginForm } from "@/components/admin-login-form"
@@ -11,9 +11,7 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function AdminPage() {
-  const isAuthed = (await cookies()).get("admin_session")?.value === "true"
-
-  if (!isAuthed) {
+  if (!(await isAdmin())) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center px-4">
         <AdminLoginForm />

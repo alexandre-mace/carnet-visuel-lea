@@ -12,6 +12,7 @@ Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and
 - `npm run build` — Production build with Turbopack
 - `npm run start` — Start production server
 - `npm run lint` — ESLint
+- `npm test` — Session and upload checks (`node --test`, needs Node 22.18+)
 
 ## Architecture
 
@@ -29,8 +30,9 @@ Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and
 
 **Auth:**
 - Simple password auth against `ADMIN_PASSWORD` env var
-- Session stored as HTTP-only cookie (`admin_session`, 7-day expiry)
-- `requireAuth()` guard used in server actions
+- Session: HTTP-only cookie holding an expiry signed with `SESSION_SECRET` and the password (`lib/session-token.ts`), 7 days. Changing either closes every open session
+- `requireAdmin()` guard (`lib/admin-session.ts`) at the top of every server action that writes; `isAdmin()` in the page
+- Login attempts are rate-limited per IP by a Vercel Firewall rule on every `POST`, not in the code: a server action can be called from any path
 
 **Forms pattern:**
 - React Hook Form + Zod for client-side validation
@@ -44,6 +46,7 @@ Photography portfolio/showroom built with Next.js 15 (App Router), React 19, and
 ## Environment Variables
 
 - `ADMIN_PASSWORD` — Admin login password (required)
+- `SESSION_SECRET` — Signs the admin session, 32 characters or more (required, `openssl rand -base64 48`)
 - `BLOB_READ_WRITE_TOKEN` — Vercel Blob token (optional; falls back to static data)
 
 ## Key Conventions

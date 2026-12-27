@@ -5,6 +5,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Env vars required (see `.env.example`):
 
 - `ADMIN_PASSWORD`: password to access the back office.
+- `SESSION_SECRET`: signs the admin session, 32 characters or more (`openssl rand -base64 48`).
 - `BLOB_READ_WRITE_TOKEN`: Vercel Blob Read-Write token to add/delete photos.
 
 Local dev:
@@ -15,7 +16,7 @@ Local dev:
 
 On Vercel:
 
-1. Project Settings → Environment Variables → add `ADMIN_PASSWORD` and `BLOB_READ_WRITE_TOKEN`.
+1. Project Settings → Environment Variables → add `ADMIN_PASSWORD`, `SESSION_SECRET` and `BLOB_READ_WRITE_TOKEN`.
 2. If needed, create a Blob store in Storage → Blob, then create a Read-Write Token (scope it to `photos/*` if you like).
 3. Trigger a redeploy.
 

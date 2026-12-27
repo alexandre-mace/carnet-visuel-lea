@@ -5,17 +5,16 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { addPhoto } from "@/app/admin/actions"
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/lib/image-upload"
 import { FormSubmitButton } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 
-const MAX_BYTES = 2 * 1024 * 1024 // 2 MB
-
 const schema = z.object({
   file: z
     .instanceof(File, { message: "Fichier requis" })
-    .refine((f) => f.size <= MAX_BYTES, "Fichier trop lourd (max 2 MB)")
-    .refine((f) => f.type.startsWith("image/"), "Format non supporté"),
+    .refine((f) => f.size <= MAX_IMAGE_BYTES, "Fichier trop lourd (max 2 MB)")
+    .refine((f) => ACCEPTED_IMAGE_TYPES.some((type) => type === f.type), "Format non supporté (JPEG, PNG ou WebP)"),
   alt: z.string().min(1, "Titre requis"),
   location: z.string().optional(),
   camera: z.string().optional(),
@@ -76,11 +75,11 @@ export function AdminAddPhotoForm() {
                 <Input
                   name={field.name}
                   type="file"
-                  accept="image/*"
+                  accept={ACCEPTED_IMAGE_TYPES.join(",")}
                   onChange={(e) => field.onChange(e.target.files?.[0] ?? null)}
                 />
               </FormControl>
-              <div className="mt-1 text-[11px] text-white/60">Taille max: 2 MB</div>
+              <div className="mt-1 text-[11px] text-white/60">JPEG, PNG ou WebP, taille max: 2 MB</div>
               <FormMessage />
             </FormItem>
           )}

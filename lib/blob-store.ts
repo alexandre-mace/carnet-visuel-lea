@@ -1,5 +1,6 @@
 import { del, list, put } from "@vercel/blob"
 import { randomUUID } from "node:crypto"
+import { detectImageType } from "@/lib/image-upload"
 import type { Photo } from "@/lib/photos"
 
 const JSON_KEY = "photos/photos.json"
@@ -64,8 +65,12 @@ export async function uploadImageToBlob(file: File) {
   if (!token) {
     throw new Error("BLOB_READ_WRITE_TOKEN non configuré – ajoutez-le à vos variables d'environnement")
   }
-  const ext = file.type.includes("png") ? "png" : file.type.includes("webp") ? "webp" : "jpg"
+  const contentType = detectImageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()))
+  if (!contentType) {
+    throw new Error("Format non supporté (JPEG, PNG ou WebP)")
+  }
+  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[contentType]
   const key = `photos/images/${randomUUID()}.${ext}`
-  const res = await put(key, file, { access: "public", token })
+  const res = await put(key, file, { access: "public", contentType, token })
   return res.url
 }
